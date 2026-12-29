@@ -15,6 +15,7 @@ class Game {
         this.initGame();
         this.initEventListeners();
         this.initPWA();
+        this.cargarGraficos();
         
         this.gameLoop();
     }
@@ -721,6 +722,7 @@ class Game {
 
     collectCrown(crown) {
         crown.collected = true;
+        this.chispas(crown.x, crown.y, 16, 'oro');
         this.playSuccessSound();
         const answer = crown.num1 * crown.num2;
         this.currentQuestion = { num1: crown.num1, num2: crown.num2, answer };
@@ -1162,6 +1164,8 @@ class Game {
     }
 
     draw() {
+        if (this.gx) { this.dibujar3D(); return; }
+        // Dibujos de reserva: solo si no se han podido cargar las imágenes
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
         this.drawBackground();
@@ -1171,6 +1175,252 @@ class Game {
         this.drawWitch();
         this.drawMonsters();
         this.drawPlayer();
+    }
+
+    // ==================== GRÁFICOS REALISTAS ====================
+    // Piezas modeladas en 3D y guardadas como imágenes (carpeta img): se ven con luz,
+    // sombras y texturas, y cuestan lo mismo que copiar una foto. No cambian ni las
+    // posiciones ni los choques del juego.
+
+    async cargarGraficos() {
+        this.particulas = [];
+        const nombres = ['capi', 'bicho', 'bruja', 'corona', 'plat', 'nubes'];
+        for (let i = 0; i < THEMES.length; i++) nombres.push('fondo' + i, 'suelo' + i);
+        try {
+            const imgs = await Promise.all(nombres.map(n => new Promise((ok, mal) => {
+                const im = new Image();
+                im.onload = () => ok([n, im]);
+                im.onerror = () => mal(new Error(n));
+                im.src = 'img/' + n + '.webp?v=2';
+            })));
+            const halo = (r, g, b) => {
+                const c = document.createElement('canvas');
+                c.width = c.height = 64;
+                const x = c.getContext('2d'), d = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+                d.addColorStop(0, `rgba(${r},${g},${b},1)`);
+                d.addColorStop(0.35, `rgba(${r},${g},${b},0.42)`);
+                d.addColorStop(1, `rgba(${r},${g},${b},0)`);
+                x.fillStyle = d;
+                x.fillRect(0, 0, 64, 64);
+                return c;
+            };
+            this.gx = Object.fromEntries(imgs);
+            this.luz = { oro: halo(255, 205, 60), magia: halo(190, 110, 255), blanco: halo(255, 255, 255), polvo: halo(190, 160, 120), sombra: halo(10, 16, 30) };
+        } catch (e) {
+            this.gx = null;
+        }
+    }
+
+    chispas(x, y, n, tipo) {
+        if (!this.gx || this.ligero) return;
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, v = tipo === 'polvo' ? 0.4 + Math.random() : 1 + Math.random() * 3;
+            this.particulas.push({
+                x, y, tipo,
+                vx: Math.cos(a) * v * (tipo === 'polvo' ? 1.6 : 1),
+                vy: tipo === 'polvo' ? -Math.random() * 0.7 : Math.sin(a) * v - 1.2,
+                g: tipo === 'oro' ? 0.07 : 0, r: tipo === 'polvo' ? 9 : 4 + Math.random() * 6, vida: 1
+            });
+        }
+    }
+
+    // Capas que no se mueven: se preparan una vez por nivel y luego solo se copian
+    capas3D(W, H) {
+        const tema = (this.level - 1) % THEMES.length;
+        if (this.capaClave === tema + '_' + W + '_' + H && this.capaDe === this.platforms) return;
+        this.capaClave = tema + '_' + W + '_' + H;
+        this.capaDe = this.platforms;
+        const nueva = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+
+        this.capaFondo = nueva();
+        let x = this.capaFondo.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        const f = this.gx['fondo' + tema], e = Math.max(W / f.width, H / f.height);
+        x.drawImage(f, (W - f.width * e) / 2, H - f.height * e, f.width * e, f.height * e);
+
+        this.capaPlat = nueva();
+        x = this.capaPlat.getContext('2d');
+        x.imageSmoothingQuality = 'high';
+        if (tema === 3) { x.shadowColor = 'rgba(40,80,130,0.55)'; x.shadowBlur = 7; x.shadowOffsetY = 2; }
+        else { x.shadowColor = 'rgba(10,20,30,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3; }
+        const lista = this.platforms.length ? this.platforms : [{ x: 0, y: H - 50, width: W, height: 50 }];
+        lista.forEach((p, i) => {
+            if (i === 0) {
+                const s = this.gx['suelo' + tema];
+                for (let k = 0; k < Math.max(W, p.width); k += s.width - 1) x.drawImage(s, k, p.y - 18);
+            } else {
+                const k = p.width / 120;
+                x.drawImage(this.gx.plat, tema * 390, 0, 390, 192, p.x - 5 * k, p.y - 27, 130 * k, 64);
+            }
+        });
+    }
+
+    sombraEn(cx, pie, ancho) {
+        let y = this.canvas.height - 50;
+        this.platforms.forEach(p => { if (cx > p.x && cx < p.x + p.width && p.y >= pie - 4 && p.y < y) y = p.y; });
+        const lejos = Math.max(0, y - pie), a = Math.max(0.12, 0.6 - lejos / 420), w = ancho * (1 + lejos / 500);
+        this.ctx.globalAlpha = a;
+        this.ctx.drawImage(this.luz.sombra, cx - w / 2, y - w * 0.13, w, w * 0.26);
+        this.ctx.globalAlpha = 1;
+    }
+
+    dibujar3D() {
+        const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height, now = Date.now(), g = this.gx, L = this.luz;
+        const tema = (this.level - 1) % THEMES.length;
+
+        // Si el aparato va lento, se quitan los efectos y el juego sigue fluido
+        const dt = now - (this.ultimo || now);
+        this.ultimo = now;
+        if (dt > 0 && dt < 300 && !this.ligero) {
+            this.media = (this.media || 16) * 0.98 + dt * 0.02;
+            this.cuadros = (this.cuadros || 0) + 1;
+            if (this.cuadros > 150 && this.media > 30) { this.ligero = true; this.particulas = []; }
+        }
+
+        this.capas3D(W, H);
+        ctx.imageSmoothingQuality = this.ligero ? 'low' : 'high';
+        ctx.drawImage(this.capaFondo, 0, 0);
+
+        // Nubes (en el bosque no se ven)
+        if (tema !== 1) {
+            ctx.globalAlpha = tema === 2 ? 0.5 : 0.92;
+            this.clouds.forEach(c => {
+                const w = c.size * 3.3, h = w * 230 / 480;
+                ctx.drawImage(g.nubes, c.x - c.size * 0.9, c.y - h * 0.55, w, h);
+                c.x -= c.speed || 0.2;
+                if (c.x < -c.size * 3) c.x = W + c.size;
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // Motas de luz en el aire, o nieve
+        if (!this.ligero) {
+            const s = now / 1000, nieve = tema === 3, n = nieve ? 46 : 20;
+            for (let i = 0; i < n; i++) {
+                const a = this.seededRand(i + 100), b = this.seededRand(i + 200), v = this.seededRand(i + 5);
+                const x = (a * W + s * (nieve ? 18 + v * 20 : 6 + v * 10) + Math.sin(s * 0.8 + i) * 14) % W;
+                const y = nieve ? (b * H + s * (32 + v * 34)) % H : (b * H + H - (s * (4 + v * 9)) % H) % H;
+                const r = nieve ? 3 + v * 5 : 3 + v * 6;
+                ctx.globalAlpha = nieve ? 0.9 : 0.25 + 0.35 * Math.abs(Math.sin(s * 1.3 + i * 2));
+                ctx.drawImage(nieve ? L.blanco : L.oro, x - r, y - r, r * 2, r * 2);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        ctx.drawImage(this.capaPlat, 0, 0);
+
+        // Coronas: giran y dan luz
+        this.crowns.forEach(c => {
+            if (c.collected) return;
+            const y = c.y + Math.sin(now / 300 + c.x) * 3;
+            this.sombraEn(c.x, c.y + 8, 26);
+            if (!this.ligero) {
+                const r = 34 + Math.sin(now / 260 + c.x) * 4;
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = 0.5;
+                ctx.drawImage(L.oro, c.x - r, y - r, r * 2, r * 2);
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1;
+            }
+            const k = Math.floor(now / 70 + c.x) % 16;
+            ctx.globalAlpha = 0.55;
+            ctx.drawImage(L.sombra, c.x - 29, y - 23, 58, 50);
+            ctx.globalAlpha = 1;
+            ctx.drawImage(g.corona, k * 96, 0, 96, 84, c.x - 22, y - 20, 44, 38.5);
+            const d = (now / 1400 + c.x * 0.37) % 1;
+            if (d < 0.22) {
+                const t = Math.sin(d / 0.22 * Math.PI) * 7;
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? t * 0.22 : t; ctx.lineTo(c.x + 9 + Math.cos(a) * q, y - 7 + Math.sin(a) * q); }
+                ctx.fill();
+            }
+        });
+
+        // Bruja
+        const br = this.witch;
+        if (br && br.active) {
+            const k = br.width / 70, y = br.y + Math.sin(now / 220) * 3;
+            if (!this.ligero) {
+                ctx.globalCompositeOperation = 'lighter';
+                for (let i = 0; i < 6; i++) {
+                    const t = (now / 900 + i / 6) % 1, r = (13 - t * 9) * k;
+                    ctx.globalAlpha = (1 - t) * 0.8;
+                    ctx.drawImage(i % 2 ? L.magia : L.oro, br.x + (76 + t * 62) * k - r, y + (47 + Math.sin(now / 160 + i * 2) * 7) * k - r, r * 2, r * 2);
+                }
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = 1;
+            }
+            ctx.save();
+            ctx.translate(br.x + 36 * k, y + 32 * k);
+            ctx.rotate(Math.sin(now / 330) * 0.05);
+            ctx.drawImage(g.bruja, -48 * k, -45 * k, 96 * k, 90 * k);
+            ctx.restore();
+        }
+
+        // Monstruos
+        this.monsters.forEach(m => {
+            const cx = m.x + m.width / 2, pie = m.y + m.height;
+            this.sombraEn(cx, pie, 46);
+            const d = this.player.x + 20 - cx, mira = d < -40 ? 0 : d > 40 ? 2 : 1;
+            const t = Math.sin(now / 130 + m.x) * 0.05;
+            ctx.save();
+            ctx.translate(cx, pie);
+            ctx.scale(1 + t, 1 - t);
+            ctx.drawImage(g.bicho, ((m.type === 'fast' ? 3 : 0) + mira) * 160, 0, 160, 160, -24, -47, 48, 48);
+            ctx.restore();
+        });
+
+        this.jugador3D(ctx, W, H, now, tema);
+
+        // Chispas y polvo
+        for (let i = this.particulas.length - 1; i >= 0; i--) {
+            const p = this.particulas[i];
+            p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vida -= 0.025;
+            if (p.vida <= 0) { this.particulas.splice(i, 1); continue; }
+            const r = p.tipo === 'polvo' ? p.r * (1.6 - p.vida * 0.6) : p.r * p.vida;
+            ctx.globalAlpha = p.tipo === 'polvo' ? p.vida * 0.5 : p.vida;
+            ctx.drawImage(L[p.tipo], p.x - r, p.y - r, r * 2, r * 2);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    jugador3D(ctx, W, H, now, tema) {
+        const p = this.player, cx = p.x + p.width / 2, pie = p.y + p.height;
+        const aire = p.isJumping && Math.abs(p.velocityY) > 0.7, anda = Math.abs(p.velocityX) > 0.5;
+        if (this.enAire && !aire) { this.aterriza = now; this.chispas(cx, pie, 7, 'polvo'); }
+        this.enAire = aire;
+
+        const n = aire ? 10 : anda ? 2 + Math.floor(now / 55) % 8 : (now % 3600 < 140 ? 1 : 0);
+        const q = Math.max(0, 1 - (now - (this.aterriza || 0)) / 170);
+        const sy = aire ? 1.04 : 1 - q * 0.13, sx = aire ? 0.97 : 1 + q * 0.1;
+        const pinta = () => ctx.drawImage(this.gx.capi, n * 192, 0, 192, 232, -30, -67.5, 60, 72.5);
+
+        this.sombraEn(cx, pie, 50);
+
+        // Reflejo en el hielo y en el mármol
+        const suelo = H - 50;
+        if (!this.ligero && tema >= 3 && pie > suelo - 90) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(0, suelo - 4, W, 26); ctx.clip();
+            ctx.globalAlpha = 0.28 * Math.max(0, 1 - (suelo - pie) / 90);
+            ctx.translate(cx, suelo + (suelo - pie) + 2);
+            ctx.scale(p.direction === -1 ? -1 : 1, -1);
+            pinta();
+            ctx.restore();
+        }
+
+        ctx.save();
+        if (this.invincible && Math.floor(now / 100) % 2 === 0) ctx.globalAlpha = 0.5;
+        ctx.translate(cx, pie);
+        ctx.scale((p.direction === -1 ? -1 : 1) * sx, sy);
+        pinta();
+        ctx.restore();
+
+        ctx.textAlign = 'center';
+        if (this.activePowerUps.helmetHits > 0) { ctx.font = '22px Arial'; ctx.fillText('⛑️', cx, p.y - 18); }
+        if (this.activePowerUps.umbrellaTime > 0) { ctx.font = '34px Arial'; ctx.fillText('☂️', cx + 4, p.y - 22); }
+        ctx.textAlign = 'start';
     }
 
     // Fondo estático cacheado: se dibuja una vez por nivel/tamaño y luego se copia
