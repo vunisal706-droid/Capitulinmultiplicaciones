@@ -36,14 +36,20 @@ class Game {
             cssW = Math.min(cssH * 1.77, window.innerWidth);
         }
         // Limitar resolución interna (pizarras 4K / PCs lentos); el CSS mantiene el tamaño en pantalla
-        const rs = Math.min(1, Math.sqrt((1600 * 900) / (cssW * cssH)));
+        const rs = Math.min(window.devicePixelRatio || 1, Math.sqrt((1600 * 900) / (cssW * cssH)));
         this.canvas.width = Math.round(cssW * rs);
         this.canvas.height = Math.round(cssH * rs);
+        // El juego se mide siempre sobre 480 de alto: así el personaje se ve igual de grande
+        // en cualquier pantalla. El mundo (MW) es más ancho que lo que se ve (VW) y la cámara sigue al jugador.
+        this.VH = 480;
+        this.esc = this.canvas.height / this.VH;
+        this.VW = this.canvas.width / this.esc;
+        this.MW = Math.max(1400, Math.ceil(this.VW));
         this.canvas.style.width = Math.round(cssW) + 'px';
         this.canvas.style.height = Math.round(cssH) + 'px';
         
         if (this.player) {
-            this.player.groundY = this.canvas.height - 50;
+            this.player.groundY = this.VH - 50;
         }
     }
 
@@ -70,11 +76,11 @@ class Game {
         
         // Entidades
         this.player = {
-            x: 50, y: 450, width: 40, height: 50,
+            x: 50, y: this.VH - 100, width: 40, height: 50,
             velocityY: 0, velocityX: 0,
             speed: 5, jumpPower: 15, gravity: 0.6,
             isJumping: false, direction: 1,
-            groundY: this.canvas.height - 50
+            groundY: this.VH - 50
         };
         
         this.platforms = [];
@@ -96,15 +102,15 @@ class Game {
         ];
         
         this.mountains = [
-            { x: 0, y: this.canvas.height - 50, width: 200, height: 150, color: '#228B22' },
-            { x: 300, y: this.canvas.height - 50, width: 250, height: 200, color: '#2E8B57' },
-            { x: 700, y: this.canvas.height - 50, width: 180, height: 120, color: '#228B22' }
+            { x: 0, y: this.VH - 50, width: 200, height: 150, color: '#228B22' },
+            { x: 300, y: this.VH - 50, width: 250, height: 200, color: '#2E8B57' },
+            { x: 700, y: this.VH - 50, width: 180, height: 120, color: '#228B22' }
         ];
         
         this.bushes = [
-            { x: 150, y: this.canvas.height - 70, size: 40 },
-            { x: 500, y: this.canvas.height - 70, size: 50 },
-            { x: 800, y: this.canvas.height - 70, size: 35 }
+            { x: 150, y: this.VH - 70, size: 40 },
+            { x: 500, y: this.VH - 70, size: 50 },
+            { x: 800, y: this.VH - 70, size: 35 }
         ];
 
         this.jokes = [
@@ -300,7 +306,7 @@ class Game {
         document.querySelectorAll('.table-btn, .difficulty-btn').forEach(b => b.classList.remove('selected'));
         
         this.player.x = 50;
-        this.player.y = this.canvas.height - 100;
+        this.player.y = this.VH - 100;
         this.player.velocityY = 0;
         this.player.velocityX = 0;
         
@@ -421,27 +427,27 @@ class Game {
     }
 
     createLevelLayout() {
-        this.platforms = [{ x: 0, y: this.canvas.height - 50, width: this.canvas.width, height: 50 }];
+        this.platforms = [{ x: 0, y: this.VH - 50, width: this.MW, height: 50 }];
         
         const layouts = [
             [
-                { x: this.canvas.width * 0.2, y: this.canvas.height - 150, width: 120, height: 20 }, 
-                { x: this.canvas.width * 0.45, y: this.canvas.height - 220, width: 120, height: 20 }, 
-                { x: this.canvas.width * 0.7, y: this.canvas.height - 150, width: 120, height: 20 }
+                { x: this.MW * 0.2, y: this.VH - 150, width: 120, height: 20 }, 
+                { x: this.MW * 0.45, y: this.VH - 220, width: 120, height: 20 }, 
+                { x: this.MW * 0.7, y: this.VH - 150, width: 120, height: 20 }
             ],
             [
-                { x: this.canvas.width * 0.1, y: this.canvas.height - 120, width: 100, height: 20 }, 
-                { x: this.canvas.width * 0.25, y: this.canvas.height - 180, width: 100, height: 20 }, 
-                { x: this.canvas.width * 0.4, y: this.canvas.height - 240, width: 100, height: 20 }, 
-                { x: this.canvas.width * 0.55, y: this.canvas.height - 300, width: 100, height: 20 }, 
-                { x: this.canvas.width * 0.7, y: this.canvas.height - 360, width: 100, height: 20 }
+                { x: this.MW * 0.1, y: this.VH - 120, width: 100, height: 20 }, 
+                { x: this.MW * 0.25, y: this.VH - 180, width: 100, height: 20 }, 
+                { x: this.MW * 0.4, y: this.VH - 240, width: 100, height: 20 }, 
+                { x: this.MW * 0.55, y: this.VH - 300, width: 100, height: 20 }, 
+                { x: this.MW * 0.7, y: this.VH - 360, width: 100, height: 20 }
             ],
             [
-                { x: this.canvas.width * 0.15, y: this.canvas.height - 200, width: 80, height: 20 }, 
-                { x: this.canvas.width * 0.3, y: this.canvas.height - 280, width: 80, height: 20 }, 
-                { x: this.canvas.width * 0.45, y: this.canvas.height - 200, width: 80, height: 20 }, 
-                { x: this.canvas.width * 0.6, y: this.canvas.height - 280, width: 80, height: 20 }, 
-                { x: this.canvas.width * 0.75, y: this.canvas.height - 200, width: 80, height: 20 }
+                { x: this.MW * 0.15, y: this.VH - 200, width: 80, height: 20 }, 
+                { x: this.MW * 0.3, y: this.VH - 280, width: 80, height: 20 }, 
+                { x: this.MW * 0.45, y: this.VH - 200, width: 80, height: 20 }, 
+                { x: this.MW * 0.6, y: this.VH - 280, width: 80, height: 20 }, 
+                { x: this.MW * 0.75, y: this.VH - 200, width: 80, height: 20 }
             ]
         ];
         
@@ -449,12 +455,12 @@ class Game {
             this.platforms.push(...layouts[this.level - 1]);
         } else {
             const numPlatforms = 5 + Math.floor(Math.random() * 2);
-            const groundY = this.canvas.height - 50;
+            const groundY = this.VH - 50;
             const maxJumpHeight = 200;
             const minPlatformGap = 80;
             
             let lastPlatform = {
-                x: this.canvas.width * 0.15,
+                x: this.MW * 0.15,
                 y: groundY - 100,
                 width: 100,
                 height: 20
@@ -466,12 +472,12 @@ class Game {
                 let newPlatform;
                 
                 do {
-                    const xProgress = (i / numPlatforms) * this.canvas.width * 0.6;
+                    const xProgress = (i / numPlatforms) * this.MW * 0.6;
                     const xRandom = Math.random() * 100;
-                    const newX = Math.min(this.canvas.width * 0.15 + xProgress + xRandom, this.canvas.width - 120);
+                    const newX = Math.min(this.MW * 0.15 + xProgress + xRandom, this.MW - 120);
                     
                     const maxY = Math.min(lastPlatform.y + maxJumpHeight * 0.5, groundY - 80);
-                    const minY = Math.max(lastPlatform.y - maxJumpHeight * 0.7, this.canvas.height * 0.2);
+                    const minY = Math.max(lastPlatform.y - maxJumpHeight * 0.7, this.VH * 0.2);
                     const newY = minY + Math.random() * (maxY - minY);
                     
                     newPlatform = {
@@ -498,7 +504,7 @@ class Game {
     spawnCrowns() {
         this.crowns = [];
         const crownCount = Math.min(3 + this.level, 8);
-        const availablePlatforms = this.platforms.filter(p => p.y < this.canvas.height - 60);
+        const availablePlatforms = this.platforms.filter(p => p.y < this.VH - 60);
         
         for (let i = 0; i < Math.min(crownCount, availablePlatforms.length); i++) {
             const platform = availablePlatforms[i % availablePlatforms.length];
@@ -589,13 +595,16 @@ class Game {
 
         this.player.x += this.player.velocityX;
         if (this.player.x < 0) { this.player.x = 0; this.player.velocityX = 0; }
-        if (this.player.x + this.player.width > this.canvas.width) { 
-            this.player.x = this.canvas.width - this.player.width; 
+        if (this.player.x + this.player.width > this.MW) { 
+            this.player.x = this.MW - this.player.width; 
             this.player.velocityX = 0; 
         }
 
         this.player.velocityY += this.player.gravity;
         this.player.y += this.player.velocityY;
+
+        // Por si acaso: nunca se cae fuera del mundo
+        if (this.player.y > this.VH) { this.player.y = this.VH - 100; this.player.velocityY = 0; }
 
         this.player.isJumping = true;
         
@@ -673,7 +682,7 @@ class Game {
             if (monster.falling) {
                 monster.y += monster.speed;
                 
-                const groundY = this.canvas.height - 50 - monster.height;
+                const groundY = this.VH - 50 - monster.height;
                 if (monster.y >= groundY) {
                     // Se deshace en humo al chocar con el suelo
                     this.chispas(monster.x + monster.width / 2, groundY + monster.height * 0.7, 16, 'humo');
@@ -683,7 +692,7 @@ class Game {
                 }
             }
             
-            if (monster.y > this.canvas.height + 50) {
+            if (monster.y > this.VH + 50) {
                 this.monsters.splice(i, 1);
             }
         }
@@ -710,7 +719,7 @@ class Game {
             color = '#FF4500';
         }
         
-        const monsterX = Math.random() * (this.canvas.width - 100) + 50;
+        const monsterX = (this.cam || 0) + Math.random() * (this.VW - 100) + 50;
         
         let tooClose = false;
         for (const crown of this.crowns) {
@@ -767,14 +776,14 @@ class Game {
             this.playWitchSound();
             
             const uncollectedCrowns = this.crowns.filter(c => !c.collected);
-            let avgY = this.canvas.height * 0.5;
+            let avgY = this.VH * 0.5;
             
             if (uncollectedCrowns.length > 0) {
                 avgY = uncollectedCrowns.reduce((sum, c) => sum + c.y, 0) / uncollectedCrowns.length;
             }
             
             this.witch = {
-                x: this.canvas.width + 70,
+                x: (this.cam || 0) + this.VW + 70,
                 y: avgY - 35,
                 width: 70,
                 height: 70,
@@ -991,13 +1000,7 @@ class Game {
         document.getElementById('level').textContent = `📊 Nivel: ${this.level}`;
         this.isPaused = true;
         
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        this.ctx.fillStyle = '#FFD700';
-        this.ctx.font = 'bold 40px Arial';
-        this.ctx.textAlign = 'center';
-        this.ctx.fillText('¡NIVEL COMPLETADO!', this.canvas.width/2, this.canvas.height/2);
-        
+        this.completado = Date.now();
         setTimeout(() => this.showJoke(), 1500);
     }
 
@@ -1014,7 +1017,7 @@ class Game {
         this.isPaused = false;
         this.spawnLevel();
         this.player.x = 50;
-        this.player.y = this.canvas.height - 100;
+        this.player.y = this.VH - 100;
         this.player.velocityY = 0;
         this.player.velocityX = 0;
     }
@@ -1167,7 +1170,7 @@ class Game {
             if (elapsed >= duration) return;
             
             alpha = 1 - (elapsed / duration);
-            const notifY = this.canvas.height / 2 - 100;
+            const notifY = this.VH / 2 - 100;
             
             this.ctx.save();
             this.ctx.globalAlpha = alpha;
@@ -1176,8 +1179,8 @@ class Game {
             this.ctx.textAlign = 'center';
             this.ctx.strokeStyle = '#000';
             this.ctx.lineWidth = 3;
-            this.ctx.strokeText(text, this.canvas.width/2, notifY);
-            this.ctx.fillText(text, this.canvas.width/2, notifY);
+            this.ctx.strokeText(text, this.MW/2, notifY);
+            this.ctx.fillText(text, this.MW/2, notifY);
             this.ctx.restore();
             
             requestAnimationFrame(drawNotif);
@@ -1230,9 +1233,28 @@ class Game {
     }
 
     draw() {
+        this.pintar();
+        const t = Date.now() - (this.completado || 0);
+        if (t > 1600) return;
+        const x = this.ctx, k = Math.min(1, t / 180);
+        x.setTransform(this.esc, 0, 0, this.esc, 0, 0);
+        x.save();
+        x.translate(this.VW / 2, this.VH * 0.42);
+        x.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k);
+        x.globalAlpha = k;
+        x.font = `900 ${Math.min(46, this.VW / 13)}px Arial`;
+        x.textAlign = 'center'; x.lineJoin = 'round';
+        x.lineWidth = 11; x.strokeStyle = '#7a3d00'; x.strokeText('¡NIVEL COMPLETADO!', 0, 0);
+        x.fillStyle = '#FFD93A'; x.fillText('¡NIVEL COMPLETADO!', 0, 0);
+        x.restore();
+    }
+
+    pintar() {
         if (this.gx) { this.dibujar3D(); return; }
         // Dibujos de reserva: solo si no se han podido cargar las imágenes
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.moverCamara();
+        this.ctx.setTransform(this.esc, 0, 0, this.esc, -this.cam * this.esc, 0);
+        this.ctx.clearRect(0, 0, this.MW, this.VH);
 
         this.drawBackground();
         this.drawClouds();
@@ -1250,14 +1272,14 @@ class Game {
 
     async cargarGraficos() {
         this.particulas = [];
-        const nombres = ['capi', 'bicho', 'bruja', 'corona', 'plat', 'nubes'];
-        for (let i = 0; i < THEMES.length; i++) nombres.push('fondo' + i, 'suelo' + i);
+        const nombres = ['capi', 'bicho', 'bruja', 'corona', 'plat', 'nubes', 'arboles', 'matas', 'rodadora'];
+        for (let i = 0; i < THEMES.length; i++) nombres.push('lejos' + i, 'medio' + i, 'cerca' + i, 'suelo' + i);
         try {
             const imgs = await Promise.all(nombres.map(n => new Promise((ok, mal) => {
                 const im = new Image();
                 im.onload = () => ok([n, im]);
                 im.onerror = () => mal(new Error(n));
-                im.src = 'img/' + n + '.webp?v=2';
+                im.src = 'img/' + n + '.webp?v=3';
             })));
             const halo = (r, g, b) => {
                 const c = document.createElement('canvas');
@@ -1291,30 +1313,42 @@ class Game {
         }
     }
 
-    // Capas que no se mueven: se preparan una vez por nivel y luego solo se copian
-    capas3D(W, H) {
-        const tema = (this.level - 1) % THEMES.length;
-        if (this.capaClave === tema + '_' + W + '_' + H && this.capaDe === this.platforms) return;
-        this.capaClave = tema + '_' + W + '_' + H;
+    // ── Cámara: acompaña al personaje; en el menú pasea sola ──
+    moverCamara() {
+        const max = this.MW - this.VW, p = this.player;
+        if (!this.gameRunning) { this.cam = max * (0.5 - 0.5 * Math.cos(Date.now() / 9000)); this.camNivel = null; return; }
+        const meta = Math.max(0, Math.min(max, p.x + p.width / 2 - this.VW * (p.direction === -1 ? 0.56 : 0.44)));
+        if (this.camNivel !== this.platforms) { this.camNivel = this.platforms; this.cam = meta; }
+        this.cam += (meta - this.cam) * 0.07;
+    }
+
+    // Se preparan una vez por nivel, a la resolución de la pantalla; luego solo se copian
+    capas3D() {
+        const tema = (this.level - 1) % THEMES.length, e = this.esc, clave = tema + '_' + this.canvas.width + '_' + this.canvas.height;
+        const nueva = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
+        if (this.capaClave !== clave) {
+            this.capaClave = clave; this.capaDe = null;
+            const mini = (n, k) => { const im = this.gx[n], [c, x] = nueva(im.width * k, im.height * k); x.drawImage(im, 0, 0, c.width, c.height); return c; };
+            this.mini = { arboles: mini('arboles', Math.min(1, 0.42 * e)), matas: mini('matas', Math.min(1, 0.27 * e)) };
+            this.capas = ['lejos', 'medio', 'cerca'].map(n => { const im = this.gx[n + tema], w = Math.ceil(2.4 * this.VH * e), h = this.canvas.height;
+                // la parte de arriba, si está vacía, no se copia en cada cuadro
+                let y0 = 0;
+                try { const [m, q] = nueva(60, 100); q.drawImage(im, 0, 0, 60, 100); const d = q.getImageData(0, 0, 60, 100).data; let f = 0; while (f < 6000 && !d[f * 4 + 3]) f++; y0 = Math.floor(h * Math.max(0, Math.floor(f / 60) - 1) / 100); } catch (err) { y0 = 0; }
+                const [c, x] = nueva(w, h - y0); x.drawImage(im, 0, -y0, w, h); c.y0 = y0; return c;
+            });
+        }
+        if (this.capaDe === this.platforms) return;
         this.capaDe = this.platforms;
-        const nueva = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-
-        this.capaFondo = nueva();
-        let x = this.capaFondo.getContext('2d');
-        x.imageSmoothingQuality = 'high';
-        const f = this.gx['fondo' + tema], e = Math.max(W / f.width, H / f.height);
-        x.drawImage(f, (W - f.width * e) / 2, H - f.height * e, f.width * e, f.height * e);
-
-        this.capaPlat = nueva();
-        x = this.capaPlat.getContext('2d');
-        x.imageSmoothingQuality = 'high';
+        const [c, x] = nueva(this.MW * e, this.VH * e), H = this.VH;
+        this.capaPlat = c;
+        x.scale(e, e);
         if (tema === 3) { x.shadowColor = 'rgba(40,80,130,0.55)'; x.shadowBlur = 7; x.shadowOffsetY = 2; }
         else { x.shadowColor = 'rgba(10,20,30,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 3; }
-        const lista = this.platforms.length ? this.platforms : [{ x: 0, y: H - 50, width: W, height: 50 }];
+        const lista = this.platforms.length ? this.platforms : [{ x: 0, y: H - 50, width: this.MW, height: 50 }];
         lista.forEach((p, i) => {
             if (i === 0) {
                 const s = this.gx['suelo' + tema];
-                for (let k = 0; k < Math.max(W, p.width); k += s.width - 1) x.drawImage(s, k, p.y - 18);
+                for (let k = 0; k < this.MW; k += s.width - 1) x.drawImage(s, k, p.y - 18);
             } else {
                 const k = p.width / 120;
                 x.drawImage(this.gx.plat, tema * 390, 0, 390, 192, p.x - 5 * k, p.y - 27, 130 * k, 64);
@@ -1322,8 +1356,141 @@ class Game {
         });
     }
 
+    // Dibuja una planta doblándola con el viento: más cuanto más arriba
+    alViento(im, k, de, x, y, w, h, fuerza, n) {
+        const ctx = this.ctx, sh = im.height, sw = im.width / de, sx = k * sw;
+        if (this.ligero) { ctx.drawImage(im, sx, 0, sw, sh, x - w / 2, y - h, w, h); return; }
+        for (let i = 0; i < n; i++) {
+            const t = 1 - (i + 0.5) / n, a = Math.floor(sh * i / n), b = Math.floor(sh * (i + 1) / n);
+            ctx.drawImage(im, sx, a, sw, b - a, x - w / 2 + fuerza * t * t, y - h + h * a / sh, w, h * (b - a) / sh + 0.6);
+        }
+    }
+
+    // Viento a rachas, distinto en cada sitio
+    viento(s, x) { return Math.sin(s * 1.5 + x * 0.013) * 0.55 + Math.sin(s * 0.47 + x * 0.004) * 0.6 + Math.sin(s * 3.3 + x * 0.05) * 0.16; }
+
+    paisaje3D(tema, now) {
+        const ctx = this.ctx, e = this.esc, W = this.VW, H = this.VH, cam = this.cam, g = this.gx, L = this.luz, s = now / 1000;
+        const pantalla = () => ctx.setTransform(e, 0, 0, e, 0, 0);
+        const capa = (i, v) => { ctx.setTransform(1, 0, 0, 1, 0, 0); const c = this.capas[i]; ctx.imageSmoothingEnabled = false; ctx.drawImage(c, -Math.round(Math.min(cam * v * e, c.width - this.canvas.width)), c.y0); ctx.imageSmoothingEnabled = true; pantalla(); };
+        capa(0, 0.12);
+
+        // Rayos de sol que giran y laten
+        if (!this.ligero) {
+            if (!this.rayos) {
+                const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+                x.translate(256, 256);
+                for (let i = 0; i < 13; i++) { const a = i / 13 * Math.PI * 2 + Math.sin(i * 7) * 0.2, k = 0.05 + 0.05 * Math.abs(Math.sin(i * 3)), d = x.createRadialGradient(0, 0, 10, 0, 0, 256); d.addColorStop(0, 'rgba(255,246,205,.8)'); d.addColorStop(1, 'rgba(255,246,205,0)'); x.fillStyle = d; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 256, a - k, a + k); x.fill(); }
+                const c2 = document.createElement('canvas'); c2.width = c2.height = 512; const y = c2.getContext('2d'); y.filter = 'blur(7px)'; y.drawImage(c, 0, 0); this.rayos = c2;
+            }
+            const sx = [0.72, 0.5, 0.74, 0.7, 0.8][tema] * 2.4 * H - cam * 0.12, sy = [0.13, 0.3, 0.15, 0.14, 0.3][tema] * H, R = tema === 1 ? 520 : 400;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.translate(sx, sy);
+            for (const v of [0.05, -0.035]) { ctx.save(); ctx.rotate(s * v); ctx.globalAlpha = 0.11 + 0.05 * Math.sin(s * 0.8 + v * 40); ctx.drawImage(this.rayos, -R, -R, R * 2, R * 2); ctx.restore(); }
+            ctx.restore();
+        }
+
+        // Nubes (en el bosque no se ven)
+        if (tema !== 1) {
+            ctx.globalAlpha = tema === 2 ? 0.55 : 0.92;
+            this.clouds.forEach((c, i) => {
+                const w = c.size * 3.6, h = w * 230 / 480, largo = W + w * 2, x = (((c.x + s * c.speed * 45 - cam * (0.10 + i * 0.03)) % largo) + largo) % largo - w;
+                ctx.drawImage(g.nubes, x, c.y * 0.8 - h * 0.4, w, h);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // Bandada de pájaros
+        if (!this.ligero) {
+            const T = 34, t = (s % T) / T, X = -160 + t * (W + 420) - cam * 0.05, Y = H * 0.2 + Math.sin(t * 7) * 16;
+            ctx.strokeStyle = tema === 4 ? 'rgba(70,50,110,.75)' : 'rgba(45,65,85,.7)';
+            ctx.lineCap = 'round'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 7; i++) {
+                const k = Math.ceil(i / 2), x = X - k * 19 + Math.sin(s + i) * 3, y = Y + (i % 2 ? -1 : 1) * k * 10 + Math.sin(s * 1.3 + i * 2) * 3, a = Math.sin(s * 9 + i * 1.7) * 5;
+                ctx.moveTo(x - 9, y - a); ctx.quadraticCurveTo(x - 4, y - 3 - a * 0.4, x, y); ctx.quadraticCurveTo(x + 4, y - 3 - a * 0.4, x + 9, y - a);
+            }
+            ctx.stroke();
+        }
+        capa(1, 0.3);
+
+        // Árboles que se mecen con el viento
+        const arb = [0, 1, -1, 2, 0][tema];
+        if (arb >= 0) for (let i = 0; i < 6; i++) {
+            const v = 0.45, x = 60 + i * 232 + this.seededRand(i + 40) * 120 - cam * v;
+            if (x < -130 || x > W + 130) continue;
+            const q = this.seededRand(i + 60), h = (arb === 0 ? 118 : 150) + q * 60, k = arb * 2 + i % 2;
+            const base = H * ([0.73, 0.74, 0, 0.76, 0.81][tema] + 0.02 * q);
+            ctx.globalAlpha = 0.45; ctx.drawImage(L.sombra, x - h * 0.36, base - h * 0.07, h * 0.72, h * 0.12); ctx.globalAlpha = 1;
+            this.alViento(this.mini.arboles, k, 6, x, base, h * 0.75, h, this.viento(s, x + cam * v) * (arb === 0 ? 7 : 8), 16);
+        }
+        capa(2, 0.54);
+    }
+
+    // Lo que vive entre el decorado y el jugador (se mueve con el suelo)
+    ambiente3D(tema, now) {
+        const ctx = this.ctx, g = this.gx, s = now / 1000, H = this.VH, cam = this.cam, W = this.VW, p = this.player;
+        const mata = tema;
+        for (let i = 0; i < 13; i++) {
+            const x = 30 + i * 118 + this.seededRand(i + 300) * 80;
+            if (x < cam - 50 || x > cam + W + 50) continue;
+            const d = x - (p.x + p.width / 2), cerca = this.gameRunning && p.y + p.height > H - 90 ? Math.max(0, 1 - Math.abs(d) / 46) : 0;
+            const h = 34 + this.seededRand(i + 320) * 18;
+            this.alViento(this.mini.matas, mata, 5, x, H - 47, h * 1.25, h, this.viento(s, x) * 4 + (d >= 0 ? 1 : -1) * cerca * 13, 7);
+        }
+        if (this.ligero) return;
+        // Bola del desierto que rueda y bota
+        if (tema === 2) {
+            const T = 13, t = s % T, x = this.MW + 80 - t * (this.MW + 200) / T, b = Math.abs(Math.sin(t * 2.7)) * 34, r = 21;
+            this.sombraEn(x, H - 50 - b, 40);
+            ctx.save(); ctx.translate(x, H - 48 - r - b); ctx.rotate(-x / r * 0.9); ctx.drawImage(g.rodadora, -r, -r, r * 2, r * 2); ctx.restore();
+        }
+        // Mariposas
+        if (tema === 0 || tema === 1 || tema === 4) for (let i = 0; i < 6; i++) {
+            const x = 140 + i * 245 + Math.sin(s * 0.5 + i * 2) * 70 + Math.sin(s * 1.7 + i) * 14, y = H - 105 - i % 3 * 42 + Math.sin(s * 1.1 + i * 3) * 24, k = 0.25 + 0.75 * Math.abs(Math.sin(s * 11 + i));
+            if (x < cam - 20 || x > cam + W + 20) continue;
+            ctx.save(); ctx.translate(x, y); ctx.rotate(Math.cos(s * 0.5 + i * 2) * 0.35);
+            ctx.fillStyle = ['#ff8f3a', '#5ab8ff', '#ffd93a', '#ff7fb4'][i % 4]; ctx.strokeStyle = 'rgba(50,30,40,.7)'; ctx.lineWidth = 0.9;
+            for (const l of [-1, 1]) { ctx.save(); ctx.scale(l * k, 1); ctx.beginPath(); ctx.ellipse(4.6, -3, 4.9, 3.9, -0.6, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(3.6, 3, 3.3, 2.7, 0.6, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); }
+            ctx.fillStyle = '#3a2430'; ctx.beginPath(); ctx.ellipse(0, 0, 1.2, 4.6, 0, 0, 7); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    // Matas por delante, pegadas al borde de abajo: nunca tapan a los personajes
+    delante3D(tema, now) {
+        if (this.ligero) return;
+        const v = 1.3, s = now / 1000;
+        for (let i = 0; i < 15; i++) {
+            const x = i * 142 + this.seededRand(i + 500) * 90 - this.cam * v;
+            if (x < -60 || x > this.VW + 60) continue;
+            const h = 34 + this.seededRand(i + 520) * 12;
+            this.alViento(this.mini.matas, tema, 5, x, this.VH + 6, h * 1.5, h, this.viento(s, x + this.cam * v) * 6, 6);
+        }
+    }
+
+    // Si queda alguna corona fuera de la vista, una flecha indica hacia dónde está
+    avisoCoronas(now) {
+        if (!this.gameRunning) return;
+        const ctx = this.ctx, faltan = this.crowns.filter(c => !c.collected);
+        [[-1, faltan.filter(c => c.x < this.cam - 12).length], [1, faltan.filter(c => c.x > this.cam + this.VW + 12).length]].forEach(([d, n]) => {
+            if (!n) return;
+            const x = d < 0 ? 40 : this.VW - 40, y = this.VH * 0.55, m = Math.sin(now / 220) * 4 * d;
+            ctx.save();
+            ctx.globalAlpha = 0.93;
+            ctx.fillStyle = '#fff'; ctx.strokeStyle = '#e39a00'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(x, y, 25, 0, 7); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#e39a00';
+            ctx.beginPath(); ctx.moveTo(x + d * 37 + m, y); ctx.lineTo(x + d * 27 + m, y - 9); ctx.lineTo(x + d * 27 + m, y + 9); ctx.fill();
+            ctx.drawImage(this.gx.corona, 0, 0, 96, 84, x - 17, y - 20, 34, 30);
+            ctx.fillStyle = '#5a3a00'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center'; ctx.fillText(n, x, y + 20);
+            ctx.restore();
+        });
+    }
+
     sombraEn(cx, pie, ancho) {
-        let y = this.canvas.height - 50;
+        let y = this.VH - 50;
         this.platforms.forEach(p => { if (cx > p.x && cx < p.x + p.width && p.y >= pie - 4 && p.y < y) y = p.y; });
         const lejos = Math.max(0, y - pie), a = Math.max(0.12, 0.6 - lejos / 420), w = ancho * (1 + lejos / 500);
         this.ctx.globalAlpha = a;
@@ -1332,7 +1499,7 @@ class Game {
     }
 
     dibujar3D() {
-        const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height, now = Date.now(), g = this.gx, L = this.luz;
+        const ctx = this.ctx, W = this.VW, H = this.VH, now = Date.now(), g = this.gx, L = this.luz, e = this.esc;
         const tema = (this.level - 1) % THEMES.length;
 
         // Si el aparato va lento, se quitan los efectos y el juego sigue fluido
@@ -1344,28 +1511,17 @@ class Game {
             if (this.cuadros > 150 && this.media > 30) { this.ligero = true; this.particulas = []; }
         }
 
-        this.capas3D(W, H);
-        ctx.imageSmoothingQuality = this.ligero ? 'low' : 'high';
-        ctx.drawImage(this.capaFondo, 0, 0);
-
-        // Nubes (en el bosque no se ven)
-        if (tema !== 1) {
-            ctx.globalAlpha = tema === 2 ? 0.5 : 0.92;
-            this.clouds.forEach(c => {
-                const w = c.size * 3.3, h = w * 230 / 480;
-                ctx.drawImage(g.nubes, c.x - c.size * 0.9, c.y - h * 0.55, w, h);
-                c.x -= c.speed || 0.2;
-                if (c.x < -c.size * 3) c.x = W + c.size;
-            });
-            ctx.globalAlpha = 1;
-        }
+        this.moverCamara();
+        this.capas3D();
+        ctx.imageSmoothingQuality = this.ligero ? 'low' : 'medium';
+        this.paisaje3D(tema, now);
 
         // Motas de luz en el aire, o nieve
         if (!this.ligero) {
             const s = now / 1000, nieve = tema === 3, n = nieve ? 46 : 20;
             for (let i = 0; i < n; i++) {
                 const a = this.seededRand(i + 100), b = this.seededRand(i + 200), v = this.seededRand(i + 5);
-                const x = (a * W + s * (nieve ? 18 + v * 20 : 6 + v * 10) + Math.sin(s * 0.8 + i) * 14) % W;
+                const x = (((a * W + s * (nieve ? 18 + v * 20 : 6 + v * 10) + Math.sin(s * 0.8 + i) * 14 - this.cam * (0.6 + v * 0.5)) % W) + W) % W;
                 const y = nieve ? (b * H + s * (32 + v * 34)) % H : (b * H + H - (s * (4 + v * 9)) % H) % H;
                 const r = nieve ? 3 + v * 5 : 3 + v * 6;
                 ctx.globalAlpha = nieve ? 0.9 : 0.25 + 0.35 * Math.abs(Math.sin(s * 1.3 + i * 2));
@@ -1374,7 +1530,13 @@ class Game {
             ctx.globalAlpha = 1;
         }
 
-        ctx.drawImage(this.capaPlat, 0, 0);
+        // Desde aquí, todo se mueve con la cámara
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(this.capaPlat, -Math.round(this.cam * e), 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.setTransform(e, 0, 0, e, -Math.round(this.cam * e), 0);
+        this.ambiente3D(tema, now);
 
         // Coronas: giran y dan luz
         this.crowns.forEach(c => {
@@ -1438,7 +1600,7 @@ class Game {
             ctx.restore();
         });
 
-        this.jugador3D(ctx, W, H, now, tema);
+        this.jugador3D(ctx, this.MW, H, now, tema);
 
         // Chispas y polvo
         for (let i = this.particulas.length - 1; i >= 0; i--) {
@@ -1451,6 +1613,9 @@ class Game {
             ctx.drawImage(L[p.tipo], p.x - r, p.y - r, r * 2, r * 2);
         }
         ctx.globalAlpha = 1;
+        ctx.setTransform(e, 0, 0, e, 0, 0);
+        this.delante3D(tema, now);
+        this.avisoCoronas(now);
     }
 
     jugador3D(ctx, W, H, now, tema) {
@@ -1493,24 +1658,24 @@ class Game {
 
     // Fondo estático cacheado: se dibuja una vez por nivel/tamaño y luego se copia
     drawBackground() {
-        const key = this.level + '_' + this.canvas.width + '_' + this.canvas.height;
+        const key = this.level + '_' + this.MW + '_' + this.VH;
         if (key !== this.bgKey || !this.bgCache) {
             this.bgCache = document.createElement('canvas');
-            this.bgCache.width = this.canvas.width;
-            this.bgCache.height = this.canvas.height;
+            this.bgCache.width = this.MW;
+            this.bgCache.height = this.VH;
             const realCtx = this.ctx;
             this.ctx = this.bgCache.getContext('2d');
             try { this.drawBackgroundStatic(); } finally { this.ctx = realCtx; }
             this.bgKey = key;
         }
         this.ctx.drawImage(this.bgCache, 0, 0);
-        if (this.currentTheme().decor === 'nieve') this.drawSnow(this.canvas.width, this.canvas.height);
+        if (this.currentTheme().decor === 'nieve') this.drawSnow(this.MW, this.VH);
     }
 
     drawBackgroundStatic() {
         const ctx = this.ctx;
         const t = this.currentTheme();
-        const W = this.canvas.width, H = this.canvas.height;
+        const W = this.MW, H = this.VH;
 
         // Cielo con degradado
         const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -1665,7 +1830,7 @@ class Game {
             ctx.fill();
 
             cloud.x -= cloud.speed || 0.2;
-            if (cloud.x < -s * 2) cloud.x = this.canvas.width + s;
+            if (cloud.x < -s * 2) cloud.x = this.MW + s;
         });
     }
 
