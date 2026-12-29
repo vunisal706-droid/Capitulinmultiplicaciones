@@ -14,6 +14,10 @@ class Game {
         
         this.initGame();
         this.initEventListeners();
+        try { this.mudo = !!localStorage.getItem('capitulin-mult-mudo'); } catch (e) {}
+        const sb = document.getElementById('soundBtn');
+        if (sb) sb.addEventListener('click', () => { this.cambiarSonido(); sb.blur(); });
+        this.pintarSonido();
         this.initPWA();
         this.cargarGraficos();
         
@@ -182,7 +186,7 @@ class Game {
                 btn.addEventListener('pointerdown', (e) => {
                     e.preventDefault();
                     if (!this.player.isJumping && !this.isPaused && this.gameStarted) {
-                        this.player.velocityY = -this.player.jumpPower;
+                        this.player.velocityY = -this.player.jumpPower; this.playJumpSound();
                     }
                 });
             }
@@ -194,7 +198,7 @@ class Game {
             if (!this.gameStarted) return;
             this.keys[e.key] = true;
             if ((e.key === ' ' || e.key === 'ArrowUp') && !this.player.isJumping && !this.isPaused) {
-                this.player.velocityY = -this.player.jumpPower;
+                this.player.velocityY = -this.player.jumpPower; this.playJumpSound();
                 e.preventDefault();
             }
         });
@@ -305,44 +309,103 @@ class Game {
 
     // ==================== AUDIO ====================
     
-    playSound(freq, duration = 0.3) {
-        const osc = this.audioContext.createOscillator();
-        const gain = this.audioContext.createGain();
+    // Todos los sonidos se crean aquí mismo, sin archivos
+    salida() {
+        if (!this.volumen) {
+            this.volumen = this.audioContext.createGain();
+            this.volumen.gain.value = this.mudo ? 0 : 1;
+            this.volumen.connect(this.audioContext.destination);
+        }
+        if (this.audioContext.state === 'suspended') this.audioContext.resume();
+        return this.volumen;
+    }
+
+    playSound(freq, duration = 0.3, o = {}) {
+        const c = this.audioContext, t = c.currentTime + (o.espera || 0);
+        const osc = c.createOscillator(), gain = c.createGain();
         osc.connect(gain);
-        gain.connect(this.audioContext.destination);
-        osc.frequency.value = freq;
-        osc.type = 'sine';
-        gain.gain.setValueAtTime(0.3, this.audioContext.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + duration);
-        osc.start(this.audioContext.currentTime);
-        osc.stop(this.audioContext.currentTime + duration);
+        gain.connect(this.salida());
+        osc.type = o.tipo || 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        if (o.hasta) osc.frequency.exponentialRampToValueAtTime(o.hasta, t + duration);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(o.vol || 0.3, t + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+    }
+
+    // Soplo: aire, golpes y humo
+    playSoplo(duration, tono, vol, espera = 0) {
+        const c = this.audioContext, t = c.currentTime + espera;
+        if (!this.ruidoBase) {
+            this.ruidoBase = c.createBuffer(1, c.sampleRate, c.sampleRate);
+            const d = this.ruidoBase.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        n.buffer = this.ruidoBase;
+        f.type = 'lowpass';
+        f.frequency.setValueAtTime(tono, t);
+        f.frequency.exponentialRampToValueAtTime(Math.max(60, tono * 0.25), t + duration);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+        n.connect(f); f.connect(g); g.connect(this.salida());
+        n.start(t);
+        n.stop(t + duration);
+    }
+
+    playCampana(freq, vol = 0.2, espera = 0) {
+        [[1, 1, 0.9], [2.76, 0.4, 0.5], [5.4, 0.18, 0.25]].forEach(([k, v, d]) => this.playSound(freq * k, d, { vol: vol * v, espera }));
     }
 
     playSuccessSound() {
-        this.playSound(523.25);
-        setTimeout(() => this.playSound(659.25), 100);
+        this.playCampana(1046.5);
+        this.playCampana(1568, 0.2, 0.1);
     }
 
     playLevelCompleteSound() {
-        [523.25, 587.33, 659.25, 783.99].forEach((f, i) => {
-            setTimeout(() => this.playSound(f), i * 150);
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            this.playSound(f, i === 3 ? 0.9 : 0.22, { tipo: 'triangle', vol: 0.26, espera: i * 0.15 });
+            this.playCampana(f * 2, 0.08, i * 0.15);
         });
     }
 
     playErrorSound() {
-        this.playSound(200, 0.5);
+        this.playSound(260, 0.35, { tipo: 'triangle', hasta: 95, vol: 0.32 });
+        this.playSoplo(0.12, 900, 0.18);
     }
 
     playPowerUpSound() {
-        [440, 554.37, 659.25].forEach((f, i) => {
-            setTimeout(() => this.playSound(f, 0.2), i * 100);
-        });
+        [440, 554.37, 659.25, 880].forEach((f, i) => this.playSound(f, 0.22, { tipo: 'triangle', hasta: f * 1.12, vol: 0.24, espera: i * 0.08 }));
     }
 
+    // Risa de la bruja
     playWitchSound() {
-        [800, 600, 500, 400, 350].forEach((f, i) => {
-            setTimeout(() => this.playSound(f, 0.3), i * 100);
+        [760, 800, 740, 690, 640, 580, 520].forEach((f, i) => {
+            this.playSound(f, 0.11, { tipo: 'sawtooth', hasta: f * 0.72, vol: 0.09, espera: i * 0.13 });
+            this.playSound(f * 1.5, 0.1, { hasta: f * 1.1, vol: 0.06, espera: i * 0.13 });
         });
+        this.playSoplo(1.1, 1400, 0.05);
+    }
+
+    playJumpSound() {
+        this.playSound(300, 0.17, { hasta: 640, vol: 0.12 });
+        this.playSoplo(0.16, 1600, 0.05);
+    }
+
+    cambiarSonido() {
+        this.mudo = !this.mudo;
+        try { localStorage.setItem('capitulin-mult-mudo', this.mudo ? '1' : ''); } catch (e) {}
+        if (this.volumen) this.volumen.gain.value = this.mudo ? 0 : 1;
+        this.pintarSonido();
+    }
+
+    pintarSonido() {
+        const b = document.getElementById('soundBtn');
+        if (!b) return;
+        b.textContent = this.mudo ? '🔇' : '🔊';
+        b.setAttribute('aria-label', this.mudo ? 'Poner el sonido' : 'Quitar el sonido');
     }
 
     // ==================== NIVELES Y GENERACIÓN ====================
@@ -612,6 +675,9 @@ class Game {
                 
                 const groundY = this.canvas.height - 50 - monster.height;
                 if (monster.y >= groundY) {
+                    // Se deshace en humo al chocar con el suelo
+                    this.chispas(monster.x + monster.width / 2, groundY + monster.height * 0.7, 16, 'humo');
+                    this.playSoplo(0.28, 500, 0.09);
                     this.monsters.splice(i, 1);
                     continue;
                 }
@@ -1205,7 +1271,7 @@ class Game {
                 return c;
             };
             this.gx = Object.fromEntries(imgs);
-            this.luz = { oro: halo(255, 205, 60), magia: halo(190, 110, 255), blanco: halo(255, 255, 255), polvo: halo(190, 160, 120), sombra: halo(10, 16, 30) };
+            this.luz = { oro: halo(255, 205, 60), magia: halo(190, 110, 255), blanco: halo(255, 255, 255), polvo: halo(190, 160, 120), humo: halo(214, 196, 226), sombra: halo(10, 16, 30) };
         } catch (e) {
             this.gx = null;
         }
@@ -1214,6 +1280,7 @@ class Game {
     chispas(x, y, n, tipo) {
         if (!this.gx || this.ligero) return;
         for (let i = 0; i < n; i++) {
+            if (tipo === 'humo') { this.particulas.push({ x: x + (Math.random() - 0.5) * 26, y: y + (Math.random() - 0.5) * 14, tipo, vx: (Math.random() - 0.5) * 3.4, vy: -0.3 - Math.random() * 1.3, g: -0.012, r: 13 + Math.random() * 10, vida: 0.8 + Math.random() * 0.4 }); continue; }
             const a = Math.random() * Math.PI * 2, v = tipo === 'polvo' ? 0.4 + Math.random() : 1 + Math.random() * 3;
             this.particulas.push({
                 x, y, tipo,
@@ -1377,9 +1444,10 @@ class Game {
         for (let i = this.particulas.length - 1; i >= 0; i--) {
             const p = this.particulas[i];
             p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vida -= 0.025;
+            if (p.tipo === 'humo') p.vx *= 0.94;
             if (p.vida <= 0) { this.particulas.splice(i, 1); continue; }
-            const r = p.tipo === 'polvo' ? p.r * (1.6 - p.vida * 0.6) : p.r * p.vida;
-            ctx.globalAlpha = p.tipo === 'polvo' ? p.vida * 0.5 : p.vida;
+            const r = p.tipo === 'humo' ? p.r * (1.9 - p.vida) : p.tipo === 'polvo' ? p.r * (1.6 - p.vida * 0.6) : p.r * p.vida;
+            ctx.globalAlpha = p.tipo === 'polvo' ? p.vida * 0.5 : p.tipo === 'humo' ? Math.min(1, p.vida) * 0.6 : Math.min(1, p.vida);
             ctx.drawImage(L[p.tipo], p.x - r, p.y - r, r * 2, r * 2);
         }
         ctx.globalAlpha = 1;
@@ -1388,7 +1456,7 @@ class Game {
     jugador3D(ctx, W, H, now, tema) {
         const p = this.player, cx = p.x + p.width / 2, pie = p.y + p.height;
         const aire = p.isJumping && Math.abs(p.velocityY) > 0.7, anda = Math.abs(p.velocityX) > 0.5;
-        if (this.enAire && !aire) { this.aterriza = now; this.chispas(cx, pie, 7, 'polvo'); }
+        if (this.enAire && !aire) { this.aterriza = now; this.chispas(cx, pie, 7, 'polvo'); if (this.gameRunning) this.playSoplo(0.09, 420, 0.1); }
         this.enAire = aire;
 
         const n = aire ? 10 : anda ? 2 + Math.floor(now / 55) % 8 : (now % 3600 < 140 ? 1 : 0);
