@@ -1279,7 +1279,7 @@ class Game {
                 const im = new Image();
                 im.onload = () => ok([n, im]);
                 im.onerror = () => mal(new Error(n));
-                im.src = 'img/' + n + '.webp?v=3';
+                im.src = 'img/' + n + '.webp?v=4';
             })));
             const halo = (r, g, b) => {
                 const c = document.createElement('canvas');
